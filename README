@@ -1,10 +1,11 @@
 ----------------------------------------------------------------------
-                NTRIP Client for POSIX systems
+        NTRIP Client for POSIX systems (w/ NMEA suppression)
 ----------------------------------------------------------------------
 
 Easy example NTRIP client for POSIX systems.
+Copyright (C) 2026 by Toby Breckon <toby.breckon@durham.ac.uk>
 Copyright (C) 2003-2007 by Dirk Stoecker <soft@dstoecker.de>
-    
+
 This program is free software; you can redistribute it and/or modify
 it under the terms of the GNU General Public License as published by
 the Free Software Foundation; either version 2 of the License, or
@@ -20,7 +21,7 @@ along with this program; if not, write to the Free Software
 Foundation, Inc., 59 Temple Place, Suite 330, Boston, MA  02111-1307  USA
 or read http://www.gnu.org/licenses/gpl.txt
 
-Files in ntripclient.zip
+Files in this repository
 -----------------------------
 ntripclient.c:    Ntrip POSIX client source code
 serial.c:         source code to support for serial output
@@ -91,6 +92,7 @@ Expert options:
  -n --nmea       NMEA string for sending to server
  -b --bitrate    output bitrate
  -I --initudp    send initial UDP packet for firewall handling
+ -N --nosend     supress (never send) NMEA/position data back to the server/caster
  -P --udpport    set the local UDP port
  -S --proxyhost  proxy name or address
  -R --proxyport  proxy port, optional (default 2101)
@@ -176,12 +178,28 @@ data streams (mountpoints) the user needs a user-ID and a
 user password. Authorization can be provided for a single stream,
 for a group of streams (network) or for all available streams.
 Currently, registration can be requested via the registration form
-on http://igs.bkg.bund.de/index_ntrip_reg.htm
+on http://igs.bkg.bund.de/
 
 Ntrip Broadaster Address and Port
 ---------------------------------
 The current Internet address of the Ntrip Broadcaster is
 www.euref-ip.net. The port number is 2101.
+
+Later Changes - 2026+
+---------------------------------
+Add an option (-N) to surpress the feedback of NMEA messages to the caster
+such that it is viable to operate multiple NTRIP clients from behind
+the same public IP (e.g. university lab) and not cause an excessive
+NMEA load on public Ntrip services such as https://rtk2go.com (as of 2026).
+
+Future HTTPS/TLS support
+---------------------------------
+
+It is noted that a version with https/tls support exists here:
+https://github.com/matternet/ntripclient
+
+The above version does not include the above surpression of feedback of NMEA 
+messages to the caster option.
 
 Disclaimer
 ----------
@@ -193,5 +211,5 @@ Ntrip technology.
 
 Further Information
 -------------------
-http://igs.bkg.bund.de/index_ntrip.htm
+http://igs.bkg.bund.de/
 euref-ip@bkg.bund.de
