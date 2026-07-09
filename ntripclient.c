@@ -1,6 +1,7 @@
 /*
   NTRIP client for POSIX.
-  $Id: ntripclient.c,v 1.51 2009/09/11 09:49:19 stoecker Exp $
+  $Id: ntripclient.c,v 1.52 2026/07/08 21:35:00 tpb Exp $
+  Copyright (C) 2026 by Toby Breckon <toby.breckon@durham.ac.uk>
   Copyright (C) 2003-2008 by Dirk Stöcker <soft@dstoecker.de>
 
   This program is free software; you can redistribute it and/or modify
@@ -63,9 +64,9 @@
 
 #define MAXDATASIZE 1000 /* max number of bytes we can get at once */
 
-/* CVS revision and version */
-static char revisionstr[] = "$Revision: 1.51 $";
-static char datestr[]     = "$Date: 2009/09/11 09:49:19 $";
+/* latest revision and version */
+static char revisionstr[] = "$Revision: 1.52 $";
+static char datestr[]     = "$Date: 2026/07/08 21:35:00 $";
 
 enum MODE { HTTP = 1, RTSP = 2, NTRIP1 = 3, AUTO = 4, UDP = 5, END };
 
@@ -91,6 +92,8 @@ struct Args
   enum SerialProtocol protocol;
   const char *serdevice;
   const char *serlogfile;
+  int         nosend;   /* NEW: suppress sending NMEA/GGA data back to caster */
+
 };
 
 /* option parsing */
@@ -119,10 +122,11 @@ static struct option opts[] = {
 { "parity",     required_argument, 0, 'Y'},
 { "databits",   required_argument, 0, 'A'},
 { "serlogfile", required_argument, 0, 'l'},
+{ "nosend",     no_argument,       0, 'N'},   /* NEW */
 { "help",       no_argument,       0, 'h'},
 {0,0,0,0}};
 #endif
-#define ARGOPT "-d:m:bhp:r:s:u:n:S:R:M:IP:D:B:T:C:Y:A:l:"
+#define ARGOPT "-d:m:bhp:r:s:u:n:S:R:M:IP:D:B:T:C:Y:A:l:N"
 
 int stop = 0;
 #ifndef WINDOWSVERSION
@@ -347,7 +351,7 @@ static int getargs(int argc, char **argv, struct Args *args)
     case 'u': args->user = optarg; break;
     case 'p': args->password = optarg; break;
     case 'd': /* legacy option, may get removed in future */
-      fprintf(stderr, "Option -d or --data is deprecated. Use -m instead.\n");
+      fprintf(stderr, "Option -d or --data is deprecated. Use -m instead.\n"); break;
     case 'm':
       if(optarg && *optarg == '?')
         args->data = encodeurl(optarg);
@@ -423,6 +427,7 @@ static int getargs(int argc, char **argv, struct Args *args)
       break;
     case 'D': args->serdevice = optarg; break;
     case 'l': args->serlogfile = optarg; break;
+    case 'N': args->nosend = 1; break;   /* NEW */
     case 'I': args->initudp = 1; break;
     case 'P': args->udpport = strtol(optarg, 0, 10); break;
     case 'n': args->nmea = optarg; break;
@@ -509,6 +514,7 @@ static int getargs(int argc, char **argv, struct Args *args)
     " -Y " LONG_OPT("--parity     ") "parity for serial device\n"
     " -A " LONG_OPT("--databits   ") "databits for serial device\n"
     " -l " LONG_OPT("--serlogfile ") "logfile for serial data\n"
+    " -N " LONG_OPT("--nosend     ") "never send NMEA/position data back to the server\n"
     , revisionstr, datestr, argv[0], argv[0]);
     exit(1);
   }
@@ -741,8 +747,9 @@ int main(int argc, char **argv)
           "%s%s%s"
           "Connection: close%s",
           args.data ? args.data : "", args.server, AGENTSTRING, revisionstr,
-          args.nmea ? "Ntrip-GGA: " : "", args.nmea ? args.nmea : "",
-          args.nmea ? "\r\n" : "",
+          (!args.nosend && args.nmea) ? "Ntrip-GGA: " : "",
+          (!args.nosend && args.nmea) ? args.nmea : "",
+          (!args.nosend && args.nmea) ? "\r\n" : "",
           (*args.user || *args.password) ? "\r\nAuthorization: Basic " : "");
           i += j;
           if(i > (int)sizeof(rtpbuf)-40 || j < 0) /* second check for old glibc */
@@ -1088,8 +1095,9 @@ int main(int argc, char **argv)
             "Transport: RTP/GNSS;unicast;client_port=%u%s",
             args.server, proxyserver ? ":" : "", proxyserver ? args.port : "",
             args.data, cseq++, AGENTSTRING, revisionstr,
-            args.nmea ? "Ntrip-GGA: " : "", args.nmea ? args.nmea : "",
-            args.nmea ? "\r\n" : "",
+            (!args.nosend && args.nmea) ? "Ntrip-GGA: " : "",
+            (!args.nosend && args.nmea) ? args.nmea : "",
+            (!args.nosend && args.nmea) ? "\r\n" : "",
             localport,
             (*args.user || *args.password) ? "\r\nAuthorization: Basic " : "");
             if(i > MAXDATASIZE-40 || i < 0) /* second check for old glibc */
@@ -1412,8 +1420,8 @@ int main(int argc, char **argv)
             }
             else
             {
-              const char *nmeahead = (args.nmea && args.mode == HTTP) ? args.nmea : 0;
-
+              const char *nmeahead = 
+                    (!args.nosend && args.nmea && args.mode == HTTP) ? args.nmea : 0;
               i=snprintf(buf, MAXDATASIZE-40, /* leave some space for login */
               "GET %s%s%s%s/%s HTTP/1.1\r\n"
               "Host: %s\r\n%s"
@@ -1447,7 +1455,7 @@ int main(int argc, char **argv)
                   buf[i++] = '\n';
                   buf[i++] = '\r';
                   buf[i++] = '\n';
-                  if(args.nmea && !nmeahead)
+                  if(!args.nosend && args.nmea && !nmeahead)
                   {
                     int j = snprintf(buf+i, MAXDATASIZE-i, "%s\r\n", args.nmea);
                     if(j >= 0 && j < MAXDATASIZE-i)
@@ -1558,6 +1566,7 @@ int main(int argc, char **argv)
                     case 1: /* reading number starts */
                       chunksize = 0;
                       ++chunkymode; /* no break */
+                      /* fallthrough */
                     case 2: /* during reading number */
                       i = buf[pos++];
                       if(i >= '0' && i <= '9') chunksize = chunksize*16+i-'0';
@@ -1675,11 +1684,14 @@ int main(int argc, char **argv)
                           doloop = 0;
                           nmeabuffer[nmeabufpos++] = '\r';
                           nmeabuffer[nmeabufpos++] = '\n';
-                          if(send(sockfd, nmeabuffer, nmeabufpos, 0)
-                          != (int)nmeabufpos)
+                          if(!args.nosend)
                           {
-                            fprintf(stderr, "Could not send NMEA\n");
-                            error = 1;
+                            if(send(sockfd, nmeabuffer, nmeabufpos, 0)
+                            != (int)nmeabufpos)
+                            {
+                              fprintf(stderr, "Could not send NMEA\n");
+                              error = 1;
+                            }
                           }
                           nmeabufpos = 0;
                         }
