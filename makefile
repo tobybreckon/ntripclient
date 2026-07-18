@@ -9,7 +9,7 @@ OPTS = -std=gnu99 -Wall -W -O3 -DWINDOWSVERSION
 LIBS = -lwsock32 -lcurl
 else
 OPTS = -std=gnu99 -Wall -W -O3 
-LIBS = -lcurl
+LIBS =
 endif
 DEBUG_OPTS =
 TARGET_NAME = ntripclient
